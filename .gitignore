@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+*.local
+.firebase/
+firebase/seed-data/
+firebase/service-account-key.json
+apps/web/.angular/
+apps/api/dist/
+*.log
+.DS_Store

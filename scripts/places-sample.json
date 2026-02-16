@@ -1,0 +1,35 @@
+[
+  {
+    "name": "Cafe Norden",
+    "neighborhood": "Copenhagen Center",
+    "lat": 55.6789, "lng": 12.579,
+    "category": "cafe", "indoorOutdoor": "both",
+    "typicalDurationMin": 30,
+    "openingHours": { "open": "08:00", "close": "23:00", "days": [0,1,2,3,4,5,6] },
+    "tags": ["coffee", "brunch", "people-watching", "central"],
+    "priceLevel": 2, "popularityHint": 8,
+    "description": "Iconic cafe on Stroget with great people-watching from the terrace."
+  },
+  {
+    "name": "Designmuseum Danmark",
+    "neighborhood": "Copenhagen Center",
+    "lat": 55.6889, "lng": 12.5909,
+    "category": "museum", "indoorOutdoor": "indoor",
+    "typicalDurationMin": 60,
+    "openingHours": { "open": "10:00", "close": "18:00", "days": [2,3,4,5,6,0] },
+    "tags": ["design", "Danish", "architecture", "culture"],
+    "priceLevel": 2, "popularityHint": 9,
+    "description": "World-class Danish and Scandinavian design spanning centuries."
+  },
+  {
+    "name": "Nyhavn Canal Walk",
+    "neighborhood": "Copenhagen Center",
+    "lat": 55.68, "lng": 12.59,
+    "category": "canal-walk", "indoorOutdoor": "outdoor",
+    "typicalDurationMin": 25,
+    "openingHours": { "open": "00:00", "close": "23:59", "days": [0,1,2,3,4,5,6] },
+    "tags": ["scenic", "canal", "colorful", "photography"],
+    "priceLevel": 1, "popularityHint": 10,
+    "description": "Copenhagen's most iconic waterfront with colorful 17th-century townhouses."
+  }
+]
