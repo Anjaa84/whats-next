@@ -187,4 +187,40 @@ describe('generatePlan', () => {
     );
     expect(foodStops.length).toBeGreaterThanOrEqual(1);
   });
+
+  // Hard constraint assertions
+  test('walking time never exceeds walking budget', () => {
+    const budgets = [15, 30, 45] as const;
+    for (const budget of budgets) {
+      const req = { ...baseRequest, walkingBudget: budget };
+      const plan = generatePlan(places, req, mockWeather, 42);
+      if (plan.stops.length > 0) {
+        expect(plan.totalWalkMin).toBeLessThanOrEqual(budget);
+      }
+    }
+  });
+
+  test('total plan time (walk + activity) never exceeds 130 min', () => {
+    const plan = generatePlan(places, baseRequest, mockWeather, 42);
+    if (plan.stops.length > 0) {
+      expect(plan.totalWalkMin + plan.totalActivityMin).toBeLessThanOrEqual(130);
+    }
+  });
+
+  test('each stop is open for full visit duration at computed arrival', () => {
+    const plan = generatePlan(places, baseRequest, mockWeather, 42);
+    for (const stop of plan.stops) {
+      const [ah, am] = stop.arriveTime.split(':').map(Number);
+      const [dh, dm] = stop.departTime.split(':').map(Number);
+      const arriveMin = ah * 60 + am;
+      const departMin = dh * 60 + dm;
+      const { open, close, days } = stop.place.openingHours;
+      const openMin = timeToMinutes(open);
+      const closeMin = timeToMinutes(close);
+      const dayOfWeek = new Date().getDay();
+      expect(days).toContain(dayOfWeek);
+      expect(arriveMin).toBeGreaterThanOrEqual(openMin);
+      expect(departMin).toBeLessThanOrEqual(closeMin);
+    }
+  });
 });
