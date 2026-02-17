@@ -9,6 +9,8 @@ export interface Constraints {
   requireCultural: boolean;   // at least 1 cultural/scenic stop
   startTimeMin: number;       // start time in minutes from midnight
   dayOfWeek: number;          // 0-6
+  excludePlaceIds?: string[];
+  startLocation?: { lat: number; lng: number }; // for re-plan: walk from here to first stop
 }
 
 export interface Solution {

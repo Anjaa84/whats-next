@@ -62,6 +62,24 @@ export interface PlanRequest {
   vibe: Vibe;
   walkingBudget: WalkingBudget;
   startTime: string; // "HH:mm" format
+  excludePlaceIds?: string[];
+}
+
+export interface ReplanRequest {
+  originalPlanId: string;
+  currentStopIndex: number;
+  visitedStopIndices: number[];
+  neighborhood: Neighborhood;
+  vibe: Vibe;
+  walkingBudget: WalkingBudget;
+  startTime: string; // current time "HH:mm"
+}
+
+export interface VisitedPlace {
+  placeId: string;
+  placeName: string;
+  category: string;
+  visitedAt: string; // ISO timestamp
 }
 
 export interface ItineraryStop {

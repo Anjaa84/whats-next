@@ -1,6 +1,8 @@
 node_modules/
 dist/
 .env
+.env.*
+!.env.example
 *.local
 .firebase/
 firebase/seed-data/
@@ -9,3 +11,7 @@ apps/web/.angular/
 apps/api/dist/
 *.log
 .DS_Store
+
+# Environment files with credentials
+apps/web/src/environments/environment.ts
+apps/web/src/environments/environment.prod.ts

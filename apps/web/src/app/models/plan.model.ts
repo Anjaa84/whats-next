@@ -13,6 +13,25 @@ export interface PlanRequest {
   vibe: Vibe;
   walkingBudget: WalkingBudget;
   startTime: string;
+  excludePlaceIds?: string[];
+}
+
+export interface ReplanRequest {
+  originalPlanId: string;
+  currentStopIndex: number;
+  visitedStopIndices: number[];
+  neighborhood: Neighborhood;
+  vibe: Vibe;
+  walkingBudget: WalkingBudget;
+  startTime: string;
+  originalStops: ItineraryStop[];
+}
+
+export interface VisitedPlace {
+  placeId: string;
+  placeName: string;
+  category: string;
+  visitedAt: string;
 }
 
 export interface Place {

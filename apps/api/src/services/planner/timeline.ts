@@ -5,16 +5,26 @@ import { minutesToTime } from './walk-time';
 /**
  * Build a timeline of itinerary stops from an ordered list of places.
  * Computes actual arrival/departure times including walking between stops.
+ * If startLocation is provided, the walk time from that location to the first stop is included.
  */
 export function buildTimeline(
   places: Place[],
   startMinutes: number,
   walkTimeFn: WalkTimeFn,
+  startLocation?: { lat: number; lng: number },
 ): { stops: ItineraryStop[]; totalWalkMin: number; totalActivityMin: number } {
   const stops: ItineraryStop[] = [];
   let currentTime = startMinutes;
   let totalWalkMin = 0;
   let totalActivityMin = 0;
+
+  // Walk from startLocation to first stop if provided
+  if (startLocation && places.length > 0) {
+    const firstPlace = places[0];
+    const walkToFirst = walkTimeFn(startLocation.lat, startLocation.lng, firstPlace.lat, firstPlace.lng);
+    currentTime += walkToFirst;
+    totalWalkMin += walkToFirst;
+  }
 
   for (let i = 0; i < places.length; i++) {
     const place = places[i];

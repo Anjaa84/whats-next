@@ -16,5 +16,10 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./pages/results/results.component').then(m => m.ResultsComponent),
   },
+  {
+    path: 'history',
+    loadComponent: () =>
+      import('./pages/visited-history/visited-history.component').then(m => m.VisitedHistoryComponent),
+  },
   { path: '**', redirectTo: '' },
 ];

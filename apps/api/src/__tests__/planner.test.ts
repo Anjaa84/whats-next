@@ -1,11 +1,12 @@
 import {
   generatePlan,
+  generateReplan,
   timeToMinutes,
   minutesToTime,
   haversineDistance,
   isOpenAt,
 } from '../services/planner.service';
-import { Place, WeatherSnapshot, PlanRequest } from '../types';
+import { Place, WeatherSnapshot, PlanRequest, ReplanRequest } from '../types';
 
 const makeMockPlace = (overrides: Partial<Place> = {}): Place => ({
   id: 'test-1',
@@ -221,6 +222,164 @@ describe('generatePlan', () => {
       expect(days).toContain(dayOfWeek);
       expect(arriveMin).toBeGreaterThanOrEqual(openMin);
       expect(departMin).toBeLessThanOrEqual(closeMin);
+    }
+  });
+
+  test('excludePlaceIds removes specified places from plan', () => {
+    const requestWithExclude: PlanRequest = {
+      ...baseRequest,
+      excludePlaceIds: ['1'], // Exclude 'Morning Cafe'
+    };
+    const plan = generatePlan(places, requestWithExclude, mockWeather, 42);
+    const placeIds = plan.stops.map(s => s.place.id);
+    expect(placeIds).not.toContain('1');
+  });
+
+  test('excludePlaceIds with multiple IDs excludes all of them', () => {
+    const requestWithExclude: PlanRequest = {
+      ...baseRequest,
+      excludePlaceIds: ['1', '2'],
+    };
+    const plan = generatePlan(places, requestWithExclude, mockWeather, 42);
+    const placeIds = plan.stops.map(s => s.place.id);
+    expect(placeIds).not.toContain('1');
+    expect(placeIds).not.toContain('2');
+  });
+
+  test('excludePlaceIds with empty array has no effect', () => {
+    const requestWithExclude: PlanRequest = {
+      ...baseRequest,
+      excludePlaceIds: [],
+    };
+    const plan = generatePlan(places, requestWithExclude, mockWeather, 42);
+    expect(plan.stops.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('generateReplan', () => {
+  const baseRequest: PlanRequest = {
+    neighborhood: 'Copenhagen Center',
+    vibe: 'Explore',
+    walkingBudget: 30,
+    startTime: '10:00',
+  };
+
+  test('generates a replan excluding visited stops', () => {
+    // First generate an original plan
+    const originalPlan = generatePlan(places, baseRequest, mockWeather, 42);
+    expect(originalPlan.stops.length).toBeGreaterThanOrEqual(3);
+
+    const replanRequest: ReplanRequest = {
+      originalPlanId: originalPlan.id,
+      currentStopIndex: 1,
+      visitedStopIndices: [0],
+      neighborhood: 'Copenhagen Center',
+      vibe: 'Explore',
+      walkingBudget: 30,
+      startTime: '10:45',
+    };
+
+    const replan = generateReplan(
+      places,
+      replanRequest,
+      originalPlan.stops,
+      mockWeather,
+      [],
+      42,
+    );
+
+    const visitedPlaceId = originalPlan.stops[0].place.id;
+    const currentPlaceId = originalPlan.stops[1].place.id;
+    const replanIds = replan.stops.map(s => s.place.id);
+    expect(replanIds).not.toContain(visitedPlaceId);
+    expect(replanIds).not.toContain(currentPlaceId);
+  });
+
+  test('replan respects visit history exclusions', () => {
+    const originalPlan = generatePlan(places, baseRequest, mockWeather, 42);
+
+    const replanRequest: ReplanRequest = {
+      originalPlanId: originalPlan.id,
+      currentStopIndex: 0,
+      visitedStopIndices: [],
+      neighborhood: 'Copenhagen Center',
+      vibe: 'Explore',
+      walkingBudget: 30,
+      startTime: '10:15',
+    };
+
+    const replan = generateReplan(
+      places,
+      replanRequest,
+      originalPlan.stops,
+      mockWeather,
+      ['3'],
+      42,
+    );
+
+    const replanIds = replan.stops.map(s => s.place.id);
+    expect(replanIds).not.toContain('3');
+  });
+
+  test('replan calculates reduced remaining time', () => {
+    const originalPlan = generatePlan(places, baseRequest, mockWeather, 42);
+
+    const replanRequest: ReplanRequest = {
+      originalPlanId: originalPlan.id,
+      currentStopIndex: 1,
+      visitedStopIndices: [0],
+      neighborhood: 'Copenhagen Center',
+      vibe: 'Explore',
+      walkingBudget: 30,
+      startTime: '11:00',
+    };
+
+    const replan = generateReplan(
+      places,
+      replanRequest,
+      originalPlan.stops,
+      mockWeather,
+      [],
+      42,
+    );
+
+    if (replan.stops.length > 0) {
+      expect(replan.totalWalkMin + replan.totalActivityMin).toBeLessThanOrEqual(70);
+    }
+  });
+
+  test('replan returns valid plan structure', () => {
+    const originalPlan = generatePlan(places, baseRequest, mockWeather, 42);
+
+    const replanRequest: ReplanRequest = {
+      originalPlanId: originalPlan.id,
+      currentStopIndex: 0,
+      visitedStopIndices: [],
+      neighborhood: 'Copenhagen Center',
+      vibe: 'Explore',
+      walkingBudget: 30,
+      startTime: '10:00',
+    };
+
+    const replan = generateReplan(
+      places,
+      replanRequest,
+      originalPlan.stops,
+      mockWeather,
+      [],
+      42,
+    );
+
+    expect(replan.id).toBeTruthy();
+    expect(replan.createdAt).toBeTruthy();
+    expect(replan.weatherSnapshot).toEqual(mockWeather);
+    expect(replan.summary).toBeTruthy();
+    if (replan.stops.length > 0) {
+      expect(replan.stops[replan.stops.length - 1].walkToNextMin).toBeNull();
+      for (const stop of replan.stops) {
+        expect(stop.whyNow).toBeTruthy();
+        expect(stop.arriveTime).toMatch(/^\d{2}:\d{2}$/);
+      }
     }
   });
 });

@@ -4,10 +4,9 @@
   "private": true,
   "description": "RightNow Denmark – adaptive 2-hour micro-itinerary generator for Copenhagen",
   "scripts": {
-    "dev": "concurrently \"npm run dev:emulators\" \"npm run dev:api\" \"npm run dev:web\"",
+    "dev": "concurrently \"npm run dev:api\" \"npm run dev:web\"",
     "dev:api": "npm --prefix apps/api run dev",
     "dev:web": "npm --prefix apps/web run start",
-    "dev:emulators": "firebase emulators:start --import=./firebase/seed-data --export-on-exit=./firebase/seed-data",
     "build": "npm --prefix apps/api run build && npm --prefix apps/web run build",
     "build:api": "npm --prefix apps/api run build",
     "build:web": "npm --prefix apps/web run build",

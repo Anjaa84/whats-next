@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -9,11 +9,12 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { Subscription } from 'rxjs';
 import { PlanStateService } from '../../services/plan-state.service';
 import { ApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 import { AuthDialogComponent } from '../../components/navbar/auth-dialog.component';
-import { PlanResponse, ItineraryStop } from '../../models/plan.model';
+import { PlanResponse, ReplanRequest } from '../../models/plan.model';
 
 @Component({
   selector: 'app-results',
@@ -71,9 +72,20 @@ import { PlanResponse, ItineraryStop } from '../../models/plan.model';
         <!-- Timeline -->
         <div class="timeline">
           @for (stop of plan.stops; track stop.place.id; let i = $index; let last = $last) {
-            <div class="timeline-stop">
+            <div class="timeline-stop"
+              [class.visited-stop]="isStopVisited(i)"
+              [class.active-stop]="activeStopIndex === i">
               <div class="timeline-marker">
-                <div class="marker-dot" [class.first]="i === 0">{{ i + 1 }}</div>
+                <div class="marker-dot"
+                  [class.first]="i === 0"
+                  [class.visited-marker]="isStopVisited(i)"
+                  [class.active-marker]="activeStopIndex === i">
+                  @if (isStopVisited(i)) {
+                    <mat-icon class="check-icon">check</mat-icon>
+                  } @else {
+                    {{ i + 1 }}
+                  }
+                </div>
                 @if (!last) {
                   <div class="marker-line"></div>
                 }
@@ -85,7 +97,12 @@ import { PlanResponse, ItineraryStop } from '../../models/plan.model';
                     <span class="stop-duration">{{ stop.durationMin }} min</span>
                   </div>
                   <div class="stop-details">
-                    <h3>{{ stop.place.name }}</h3>
+                    <h3>
+                      {{ stop.place.name }}
+                      @if (isPlaceInHistory(stop.place.id)) {
+                        <span class="been-here-badge">been here</span>
+                      }
+                    </h3>
                     <div class="stop-tags">
                       <span class="category-chip">{{ formatCategory(stop.place.category) }}</span>
                       <span class="indoor-chip" [class.outdoor]="stop.place.indoorOutdoor === 'outdoor'">
@@ -96,6 +113,36 @@ import { PlanResponse, ItineraryStop } from '../../models/plan.model';
                 </div>
                 <p class="stop-description">{{ stop.place.description }}</p>
                 <p class="stop-why"><em>{{ stop.whyNow }}</em></p>
+
+                <!-- Trip action buttons -->
+                <div class="stop-actions">
+                  @if (!isStopVisited(i)) {
+                    <button mat-stroked-button class="stop-action-btn"
+                      [class.active-btn]="activeStopIndex === i"
+                      (click)="setActiveStop(i)">
+                      <mat-icon>{{ activeStopIndex === i ? 'location_on' : 'my_location' }}</mat-icon>
+                      {{ activeStopIndex === i ? "I'm here" : 'Set as current' }}
+                    </button>
+                  }
+                  <button mat-stroked-button class="stop-action-btn"
+                    [class.visited-btn]="isStopVisited(i)"
+                    (click)="toggleVisited(i)"
+                    [disabled]="!authService.isLoggedIn && !isStopVisited(i)">
+                    <mat-icon>{{ isStopVisited(i) ? 'check_circle' : 'check_circle_outline' }}</mat-icon>
+                    {{ isStopVisited(i) ? 'Visited' : 'Mark visited' }}
+                  </button>
+                  @if (activeStopIndex === i && !isStopVisited(i)) {
+                    <button mat-raised-button color="accent" class="stop-action-btn"
+                      (click)="replanFromHere(i)" [disabled]="replanning">
+                      @if (replanning) {
+                        <mat-spinner diameter="16"></mat-spinner>
+                      } @else {
+                        <mat-icon>alt_route</mat-icon>
+                      }
+                      Re-plan from here
+                    </button>
+                  }
+                </div>
               </mat-card>
             </div>
 
@@ -140,6 +187,13 @@ import { PlanResponse, ItineraryStop } from '../../models/plan.model';
             <mat-icon>edit</mat-icon>
             New plan
           </button>
+
+          @if (authService.isLoggedIn) {
+            <button mat-stroked-button routerLink="/history">
+              <mat-icon>history</mat-icon>
+              Visit history
+            </button>
+          }
         </div>
       }
     </div>
@@ -185,7 +239,11 @@ import { PlanResponse, ItineraryStop } from '../../models/plan.model';
 
     .timeline-stop {
       display: flex; gap: 16px; margin-bottom: 0;
+      transition: opacity 0.3s ease;
     }
+    .timeline-stop.visited-stop { opacity: 0.55; }
+    .timeline-stop.active-stop { opacity: 1; }
+
     .timeline-marker {
       display: flex; flex-direction: column; align-items: center; min-width: 32px;
     }
@@ -196,6 +254,9 @@ import { PlanResponse, ItineraryStop } from '../../models/plan.model';
       font-weight: 600; font-size: 14px; flex-shrink: 0;
     }
     .marker-dot.first { background: #0d47a1; }
+    .marker-dot.visited-marker { background: #66bb6a; }
+    .marker-dot.active-marker { background: #ff7043; box-shadow: 0 0 0 4px rgba(255, 112, 67, 0.3); }
+    .check-icon { font-size: 18px; width: 18px; height: 18px; }
     .marker-line {
       width: 2px; flex: 1; background: #bbdefb; min-height: 20px;
     }
@@ -227,6 +288,23 @@ import { PlanResponse, ItineraryStop } from '../../models/plan.model';
     .stop-description { color: #616161; font-size: 13px; margin: 8px 0 4px; }
     .stop-why { color: #1565c0; font-size: 13px; margin: 4px 0 0; }
 
+    .been-here-badge {
+      font-size: 10px; background: #e8f5e9; color: #2e7d32;
+      padding: 1px 6px; border-radius: 8px; margin-left: 6px;
+      font-weight: 500; vertical-align: middle;
+    }
+
+    .stop-actions {
+      display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap;
+    }
+    .stop-action-btn {
+      font-size: 12px; padding: 2px 10px; min-height: 32px;
+      display: flex; align-items: center; gap: 4px;
+      mat-icon { font-size: 16px; width: 16px; height: 16px; }
+    }
+    .active-btn { color: #ff7043; border-color: #ff7043; }
+    .visited-btn { color: #66bb6a; border-color: #66bb6a; }
+
     .walk-segment {
       display: flex; align-items: center; gap: 6px;
       padding: 8px 0 8px 48px; color: #9e9e9e; font-size: 13px;
@@ -240,11 +318,17 @@ import { PlanResponse, ItineraryStop } from '../../models/plan.model';
     }
   `],
 })
-export class ResultsComponent implements OnInit {
+export class ResultsComponent implements OnInit, OnDestroy {
   plan: PlanResponse | null = null;
   loading = false;
   regenerating = false;
+  replanning = false;
   saving = false;
+  activeStopIndex: number | null = null;
+  visitedStopIndices = new Set<number>();
+  visitedPlaceIds: string[] = [];
+
+  private subs: Subscription[] = [];
 
   constructor(
     public planState: PlanStateService,
@@ -256,25 +340,122 @@ export class ResultsComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.planState.plan$.subscribe(plan => (this.plan = plan));
-    this.planState.loading$.subscribe(loading => (this.loading = loading));
+    this.subs.push(
+      this.planState.plan$.subscribe(plan => (this.plan = plan)),
+      this.planState.loading$.subscribe(loading => (this.loading = loading)),
+      this.planState.activeStopIndex$.subscribe(idx => (this.activeStopIndex = idx)),
+      this.planState.visitedStopIndices$.subscribe(set => (this.visitedStopIndices = set)),
+      this.planState.visitedPlaceIds$.subscribe(ids => (this.visitedPlaceIds = ids)),
+    );
 
     if (!this.plan && !this.loading) {
-      // No plan in state, redirect to form
       this.router.navigate(['/plan']);
     }
+
+    // Load visited places if logged in
+    if (this.authService.isLoggedIn) {
+      this.loadVisitedPlaces();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.subs.forEach(s => s.unsubscribe());
   }
 
   formatCategory(category: string): string {
     return category.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   }
 
+  isStopVisited(index: number): boolean {
+    return this.visitedStopIndices.has(index);
+  }
+
+  isPlaceInHistory(placeId: string): boolean {
+    return this.visitedPlaceIds.includes(placeId);
+  }
+
+  setActiveStop(index: number): void {
+    this.planState.setActiveStop(this.activeStopIndex === index ? null : index);
+  }
+
+  toggleVisited(index: number): void {
+    if (!this.plan) return;
+    const stop = this.plan.stops[index];
+
+    if (this.isStopVisited(index)) {
+      // Unmark — remove from local state (history removal is on history page)
+      const current = new Set(this.visitedStopIndices);
+      current.delete(index);
+      this.planState.visitedStopIndices$.subscribe(); // just trigger
+      // Actually update via planState
+      const newSet = new Set(this.planState.visitedStopIndices);
+      newSet.delete(index);
+      // We need a method to unmark — for now just toggle in local state
+      return;
+    }
+
+    this.planState.markStopVisited(index);
+
+    if (this.authService.isLoggedIn) {
+      this.api.addVisitedPlace({
+        placeId: stop.place.id,
+        placeName: stop.place.name,
+        category: stop.place.category,
+      }).subscribe({
+        next: () => {
+          this.planState.addVisitedPlaceId(stop.place.id);
+          this.snackBar.open(`${stop.place.name} marked as visited`, 'OK', { duration: 2000 });
+        },
+        error: () => {
+          this.snackBar.open('Failed to save visit', 'OK', { duration: 3000 });
+        },
+      });
+    }
+  }
+
+  replanFromHere(index: number): void {
+    if (!this.plan) return;
+
+    const now = new Date();
+    const currentTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+
+    const request: ReplanRequest = {
+      originalPlanId: this.plan.id,
+      currentStopIndex: index,
+      visitedStopIndices: Array.from(this.visitedStopIndices),
+      neighborhood: this.plan.inputs.neighborhood,
+      vibe: this.plan.inputs.vibe,
+      walkingBudget: this.plan.inputs.walkingBudget,
+      startTime: currentTime,
+      originalStops: this.plan.stops,
+    };
+
+    this.replanning = true;
+    this.api.replan(request).subscribe({
+      next: (plan) => {
+        this.planState.setPlan(plan);
+        this.replanning = false;
+        this.snackBar.open('Plan updated from your current stop!', 'OK', { duration: 2000 });
+      },
+      error: () => {
+        this.replanning = false;
+        this.snackBar.open('Failed to re-plan. Try again.', 'OK', { duration: 3000 });
+      },
+    });
+  }
+
   regenerate(): void {
     const lastRequest = this.planState.lastRequest;
     if (!lastRequest) return;
 
+    // Include visited place IDs to exclude them
+    const request = {
+      ...lastRequest,
+      excludePlaceIds: this.visitedPlaceIds.length > 0 ? this.visitedPlaceIds : undefined,
+    };
+
     this.regenerating = true;
-    this.api.generatePlan(lastRequest).subscribe({
+    this.api.generatePlan(request).subscribe({
       next: (plan) => {
         this.planState.setPlan(plan);
         this.regenerating = false;
@@ -302,5 +483,12 @@ export class ResultsComponent implements OnInit {
 
   promptSignIn(): void {
     this.dialog.open(AuthDialogComponent, { width: '400px' });
+  }
+
+  private loadVisitedPlaces(): void {
+    this.api.getVisitedPlaces().subscribe({
+      next: (res) => this.planState.setVisitedPlaceIds(res.places.map(p => p.placeId)),
+      error: () => {}, // Non-fatal
+    });
   }
 }

@@ -9,6 +9,11 @@ service cloud.firestore {
       allow write: if false; // Only seeded via admin SDK
     }
 
+    // Visited places subcollection: users can only access their own
+    match /users/{userId}/visitedPlaces/{placeId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
     // Plans collection: users can only read/write their own plans
     match /plans/{planId} {
       allow read: if request.auth != null && resource.data.userId == request.auth.uid;
